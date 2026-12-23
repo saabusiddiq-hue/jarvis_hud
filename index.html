@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>J.A.R.V.I.S. // Mark LXXXV Spatial HUD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cyan: #00e5ff;
+      --cyan-bright: #6ef7ff;
+      --amber: #ffb300;
+      --emerald: #00ffaa;
+      --glass: rgba(3, 18, 36, 0.24);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, rgba(0, 145, 200, 0.22) 0%, rgba(2, 12, 26, 0.94) 55%, #01060f 100%);
+      color: #dffaff; font-family: 'Rajdhani', sans-serif;
+    }
+    html.xr-active, body.xr-active { background: transparent !important; }
+    .font-orbitron { font-family: 'Orbitron', sans-serif; }
+    .font-mono-tech { font-family: 'Share Tech Mono', monospace; }
+    .font-code { font-family: 'JetBrains Mono', monospace; }
+    .glow-cyan { color: var(--cyan-bright); text-shadow: 0 0 10px rgba(0,229,255,.75); }
+    .glow-gold { color: var(--amber); text-shadow: 0 0 10px rgba(255,179,0,.65); }
+
+    .visor-grid {
+      background-image:
+        linear-gradient(rgba(0,229,255,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,.03) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+    }
+    .visor-vignette {
+      background: radial-gradient(ellipse 88% 82% at center, transparent 60%, rgba(0,12,24,.22) 88%, rgba(0,6,14,.55) 100%);
+      pointer-events: none;
+    }
+    .visor-callout-pill {
+      background: rgba(2, 20, 38, 0.36);
+      border: 1px solid rgba(0, 229, 255, 0.38);
+      backdrop-filter: blur(4px);
+    }
+
+    .j-panel {
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(0,229,255,.38);
+      box-shadow: 0 0 16px rgba(0,229,255,.09), inset 0 0 12px rgba(0,229,255,.04);
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+      position: relative;
+    }
+    .j-panel-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--cyan-bright);
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(0,229,255,.26);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .j-bar-track { height: 5px; background: rgba(0,229,255,.16); border-radius: 2px; overflow: hidden; }
+    .j-bar-fill { height: 100%; background: linear-gradient(90deg, #0077ff, #00e5ff, #80fbff); }
+
+    .hex-dock {
+      background: rgba(2, 18, 36, 0.48);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(0,229,255,.42);
+      clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+    }
+
+    /* Quest 3S Touch & Ray/Pinch Ergonomics */
+    button,
+    [role="button"],
+    input,
+    select,
+    textarea {
+      touch-action: manipulation;
+    }
+
+    .hex-btn {
+      width: 56px;
+      height: 56px;
+      min-width: 56px;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      background: rgba(0, 229, 255, 0.14);
+      border: 1px solid rgba(0, 229, 255, 0.55);
+      clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%);
+      transition: transform 0.14s ease, background 0.14s ease;
+      cursor: pointer;
+    }
+    .hex-btn:hover,
+    .hex-btn.active {
+      background: rgba(0, 229, 255, 0.3);
+      transform: translateY(-2px);
+    }
+    .hex-btn:active,
+    header button:active,
+    footer button:active,
+    .etab-btn:active {
+      transform: scale(0.94);
+      background: rgba(0, 255, 170, 0.28);
+    }
+    header button,
+    footer button,
+    .etab-btn {
+      min-height: 44px;
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    /* Keep decorative overlays strictly non-blocking */
+    #cvCanvas,
+    .visor-grid,
+    .visor-vignette,
+    #pulseWaveLayer,
+    .hud-shell > svg {
+      pointer-events: none;
+    }
+
+    @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    .reticle-cw { transform-origin: 200px 200px; animation: spinCW 28s linear infinite; }
+    .reticle-ccw { transform-origin: 200px 200px; animation: spinCCW 18s linear infinite; }
+
+    @keyframes pulseRing {
+      0% { transform: translate(-50%,-50%) scale(.1); opacity: .9; }
+      100% { transform: translate(-50%,-50%) scale(2.6); opacity: 0; }
+    }
+    .pulse-ring {
+      position: absolute; left: 50%; top: 50%; width: 55vmax; height: 55vmax;
+      border-radius: 9999px; border: 3px solid var(--cyan);
+      box-shadow: 0 0 36px var(--cyan);
+      animation: pulseRing 1.3s cubic-bezier(.16,1,.3,1) forwards;
+      pointer-events: none;
+    }
+
+    #aiFaceSvg { transform: none !important; transition: filter .2s ease; }
+    .face-idle { filter: drop-shadow(0 0 10px rgba(0,240,255,.4)); }
+    .face-listening { filter: drop-shadow(0 0 18px rgba(255,179,0,.85)); }
+    .face-speaking { filter: drop-shadow(0 0 22px rgba(0,255,170,.9)); }
+    @keyframes mouthTalk { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1.4); } }
+    .mouth-talking { transform-box: fill-box; transform-origin: center; animation: mouthTalk .24s ease-in-out infinite; }
+
+    .hud-shell {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 235px minmax(0, 1fr) 250px;
+      gap: 10px;
+      width: 100vw;
+      height: 100vh;
+      padding: 10px 14px 12px;
+      position: relative;
+      z-index: 20;
+    }
+    @media (max-width: 1080px) {
+      .hud-shell { grid-template-columns: 195px minmax(0, 1fr) 210px; padding: 8px; gap: 8px; }
+    }
+    @media (max-width: 820px) {
+      .hud-shell { grid-template-columns: minmax(0, 1fr); }
+      .col-left, .col-right { display: none !important; }
+    }
+    .top-chrome, .bottom-chrome { grid-column: 1 / -1; }
+    body.strip-mode .hud-shell > :not(.top-chrome):not(.bottom-chrome) { opacity: 0; pointer-events: none; }
+
+    .float-screen {
+      position: fixed; z-index: 36; min-width: 230px; max-width: 92vw;
+      background: rgba(2, 20, 38, 0.82); backdrop-filter: blur(12px);
+      border: 1px solid rgba(0,229,255,.5); border-radius: 12px; overflow: hidden; touch-action: none;
+    }
+    .float-screen-header {
+      cursor: grab; background: rgba(0, 32, 54, 0.8);
+      border-bottom: 1px solid rgba(0,229,255,.3);
+      padding: 6px 10px; display: flex; align-items: center; justify-content: space-between;
+      touch-action: none; min-height: 44px;
+    }
+    .float-screen-header button { min-width: 40px; min-height: 40px; }
+
+    /* Quest 3S Smooth Scrolling — Engineering Suite Modal */
+    #engSuiteModal {
+      clip-path: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: rgba(2, 18, 36, 0.96);
+      border: 1px solid rgba(0, 229, 255, 0.48);
+      border-radius: 14px;
+      overscroll-behavior: contain;
+    }
+    #engSuiteModal .modal-scroll-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      transform: translateZ(0);
+      will-change: scroll-position;
+    }
+    #etab-chat { min-height: 360px; }
+    #chatLog,
+    #lessonsList,
+    #bomCheckResults,
+    #meshFeedLog {
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      transform: translateZ(0);
+      will-change: scroll-position;
+    }
+
+    /* Keep AR LIVE scrolling responsive on Quest 3S */
+    html.xr-active .j-panel,
+    html.xr-active .hex-dock,
+    html.xr-active .float-screen,
+    html.xr-active .visor-callout-pill {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: rgba(2, 16, 32, 0.88);
+    }
+    html.xr-active .reticle-cw,
+    html.xr-active .reticle-ccw {
+      animation-play-state: paused;
+    }
+  </style>
+</head>
+<body>
+  <div id="mediaLayer" class="fixed inset-0 z-0 overflow-hidden bg-[#020c18]">
+    <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover opacity-95"></video>
+    <canvas id="cvCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-10"></canvas>
+  </div>
+  <div id="pulseWaveLayer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+  <div class="fixed inset-0 visor-grid z-10"></div>
+  <div class="fixed inset-0 visor-vignette z-10"></div>
+
+  <svg viewBox="0 0 1920 1080" preserveAspectRatio="none" class="fixed inset-0 w-full h-full pointer-events-none z-10 opacity-75">
+    <path d="M 0 120 L 220 120 L 280 58 L 760 58 L 800 92 L 1120 92 L 1160 58 L 1640 58 L 1700 120 L 1920 120" fill="none" stroke="rgba(0,229,255,0.55)" stroke-width="2" />
+    <path d="M 0 960 L 180 960 L 260 1020 L 1660 1020 L 1740 960 L 1920 960" fill="none" stroke="rgba(0,229,255,0.45)" stroke-width="2" />
+  </svg>
+
+  <div class="hud-shell pointer-events-none">
+    <header class="top-chrome grid grid-cols-3 items-start gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2.5 pt-1">
+        <button id="btnWakeWord" onclick="toggleWakeWord()" class="w-11 h-11 rounded-full border border-cyan-400/70 bg-cyan-950/50 flex items-center justify-center hover:bg-cyan-500/25 transition shrink-0" title="Toggle Always-On 'Jarvis' Wake Word">🎙</button>
+        <div class="hidden sm:block">
+          <div class="font-orbitron text-[10px] font-bold tracking-widest text-white">VOICE COMMAND</div>
+          <div id="wakeStatusText" class="font-mono-tech text-[10px] text-amber-300">STANDBY ("JARVIS")</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-center text-center">
+        <div class="font-orbitron text-base sm:text-xl font-bold tracking-[0.4em] glow-cyan">JARVIS</div>
+        <div id="hudClock" class="font-orbitron text-2xl sm:text-3xl font-bold tracking-wider text-white leading-tight">--:--</div>
+        <div id="hudDate" class="font-mono-tech text-[10px] tracking-[0.18em] text-cyan-200/80">LOADING DATE</div>
+        <div class="mt-1 flex items-center gap-1 p-0.5 rounded-full border border-cyan-400/40 bg-black/30">
+          <button id="modeBtnPersonal" onclick="setAssistantMode('personal')" class="px-2.5 py-0.5 rounded-full font-orbitron text-[9px] bg-cyan-400/25 text-white border border-cyan-400/70">PERSONAL</button>
+          <button id="modeBtnWork" onclick="setAssistantMode('work')" class="px-2.5 py-0.5 rounded-full font-orbitron text-[9px] text-cyan-200/75">WORK / ENG</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-1.5 pt-1">
+        <span id="pcStatus" class="hidden md:inline font-mono-tech text-[10px] px-2 py-1 rounded border border-amber-400/40 text-amber-200 bg-black/35">PC: LOCAL</span>
+        <span id="passthroughStatus" class="font-mono-tech text-[10px] px-2 py-1 rounded border border-emerald-400/45 text-emerald-300 bg-black/35">READY</span>
+        <button onclick="ensureSeeThroughFeed()" class="px-2.5 py-1 rounded border border-emerald-400/50 bg-emerald-500/15 font-orbitron text-[9px] text-emerald-200">AR LIVE</button>
+        <button onclick="toggleFullscreen()" class="w-11 h-11 rounded-full border border-cyan-400/50 bg-cyan-950/45 text-cyan-200 flex items-center justify-center" title="Fullscreen">⛶</button>
+      </div>
+    </header>
+
+    <aside class="col-left flex flex-col gap-2.5 justify-between pointer-events-auto min-h-0">
+      <div class="j-panel p-3">
+        <div class="j-panel-title"><span>ACTIVE TASKS</span><span id="modeBadge" class="text-amber-300">PERSONAL</span></div>
+        <div id="taskList" class="space-y-2 text-[11px] font-mono-tech"></div>
+      </div>
+
+      <div class="j-panel p-3">
+        <div class="j-panel-title"><span>ENVIRONMENT</span><span>AL JUBAIL</span></div>
+        <div class="grid grid-cols-2 gap-2 font-mono-tech text-[10px]">
+          <div><div class="text-sm font-bold text-white">24°C</div><div class="text-cyan-300/70 text-[9px]">TEMP</div></div>
+          <div><div class="text-sm font-bold text-white">58%</div><div class="text-cyan-300/70 text-[9px]">HUMIDITY</div></div>
+          <div><div class="text-sm font-bold text-white">12 km/h</div><div class="text-cyan-300/70 text-[9px]">WIND</div></div>
+          <div><div class="text-sm font-bold text-emerald-300">CLEAR</div><div class="text-cyan-300/70 text-[9px]">SKY</div></div>
+        </div>
+      </div>
+
+      <div class="j-panel p-3 flex-1 flex flex-col gap-1.5 min-h-0">
+        <div class="j-panel-title"><span>PC BRIDGE</span><span class="text-emerald-300">WI-FI</span></div>
+        <input id="bridgeUrl" value="http://127.0.0.1:8765" class="rounded bg-black/50 border border-cyan-400/35 px-2 py-1 font-mono-tech text-[10px] text-white" />
+        <button onclick="checkBridge()" class="py-1 rounded bg-cyan-500/20 border border-cyan-400/60 font-orbitron text-[9px] text-cyan-100">TEST PC LINK</button>
+        <div id="bridgeMsg" class="font-mono-tech text-[10px] text-cyan-200/80 overflow-y-auto">Local fallback active.</div>
+      </div>
+    </aside>
+
+    <main class="flex flex-col items-center justify-center relative min-h-0 gap-2">
+      <div class="relative flex flex-col items-center justify-center">
+        <div class="font-orbitron text-[10px] tracking-[0.28em] glow-cyan mb-1">TARGET ANALYSIS</div>
+        <svg viewBox="0 0 400 400" class="w-56 h-56 sm:w-72 sm:h-72 drop-shadow-[0_0_18px_rgba(0,229,255,0.4)]">
+          <g class="reticle-cw">
+            <circle cx="200" cy="200" r="184" fill="none" stroke="rgba(0,229,255,0.5)" stroke-width="1.5" stroke-dasharray="40 14 8 14" />
+            <circle cx="200" cy="200" r="158" fill="none" stroke="rgba(0,229,255,0.3)" stroke-width="2" stroke-dasharray="6 10" />
+          </g>
+          <g class="reticle-ccw">
+            <circle cx="200" cy="200" r="126" fill="none" stroke="#00e5ff" stroke-width="2.5" stroke-dasharray="58 22 14 22" />
+            <circle cx="200" cy="200" r="94" fill="none" stroke="rgba(0,170,255,0.65)" stroke-width="1.5" stroke-dasharray="16 8" />
+          </g>
+          <circle cx="200" cy="200" r="62" fill="rgba(0,229,255,0.04)" stroke="#00e5ff" stroke-width="2" />
+          <line x1="170" y1="200" x2="230" y2="200" stroke="#fff" stroke-width="1.4" opacity=".8" />
+          <line x1="200" y1="170" x2="200" y2="230" stroke="#fff" stroke-width="1.4" opacity=".8" />
+        </svg>
+        <div class="flex items-center gap-2 mt-1 font-mono-tech text-[9px]">
+          <span class="visor-callout-pill px-2 py-0.5 rounded text-cyan-200">AZM <strong id="reticleAzm">000°</strong></span>
+          <span class="visor-callout-pill px-2 py-0.5 rounded text-amber-300">FPS <strong id="telemetryFps">60</strong></span>
+          <span class="visor-callout-pill px-2 py-0.5 rounded text-emerald-300" id="waypointCountText">0 WP</span>
+        </div>
+      </div>
+
+      <div id="centerStatus" class="px-4 py-1.5 rounded-full bg-[#021428]/80 border border-cyan-400/45 font-mono-tech text-xs text-cyan-100 max-w-xl text-center pointer-events-auto">
+        Say "Jarvis, what is the plan?" — panels open on demand.
+      </div>
+    </main>
+
+    <aside class="col-right flex flex-col gap-2.5 justify-between pointer-events-auto min-h-0">
+      <div class="j-panel p-2.5 flex-1 flex flex-col min-h-0">
+        <div class="j-panel-title"><span>JARVIS // FACE</span><span id="faceSpeechState" class="text-amber-300">STANDBY</span></div>
+        <div class="flex-1 min-h-[170px] rounded-lg bg-[#040919]/75 border border-cyan-400/20 flex items-center justify-center overflow-hidden">
+          <svg id="aiFaceSvg" viewBox="0 0 240 240" class="w-full h-full max-h-[210px] face-idle">
+            <defs>
+              <linearGradient id="faceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#4df8ff" />
+                <stop offset="55%" stop-color="#8b6cff" />
+                <stop offset="100%" stop-color="#00d8ff" />
+              </linearGradient>
+            </defs>
+            <path d="M 120 26 C 84 26 66 56 66 94 C 66 118 73 136 80 148 L 86 172 C 96 188 108 195 120 195 C 132 195 144 188 154 172 L 160 148 C 167 136 174 118 174 94 C 174 56 156 26 120 26 Z"
+                  fill="rgba(0,229,255,0.08)" stroke="url(#faceGrad)" stroke-width="2" />
+            <path d="M 92 190 L 62 218 L 178 218 L 148 190" fill="rgba(0,229,255,0.06)" stroke="url(#faceGrad)" stroke-width="1.5" />
+            <g id="aiFaceEyes">
+              <ellipse cx="98" cy="108" rx="12" ry="6" fill="rgba(4,16,34,0.85)" stroke="#7ef6ff" stroke-width="1.6" />
+              <circle cx="98" cy="108" r="3.5" fill="#7ef6ff" />
+              <ellipse cx="142" cy="108" rx="12" ry="6" fill="rgba(4,16,34,0.85)" stroke="#7ef6ff" stroke-width="1.6" />
+              <circle cx="142" cy="108" r="3.5" fill="#7ef6ff" />
+            </g>
+            <path d="M 120 96 L 116 134 L 125 139" fill="none" stroke="#78f4ff" stroke-width="1.4" opacity=".8" />
+            <g id="aiFaceMouth">
+              <path d="M 103 162 Q 120 158 137 162 Q 120 170 103 162 Z" fill="rgba(0,240,255,0.22)" stroke="#88f7ff" stroke-width="1.6" />
+            </g>
+          </svg>
+        </div>
+        <canvas id="waveformCanvas" class="w-full h-8 mt-2 rounded bg-black/40 border border-cyan-400/20"></canvas>
+      </div>
+
+      <div class="j-panel p-2.5">
+        <div class="j-panel-title"><span>QUICK CAD / BOM</span><span class="text-amber-300">1:1</span></div>
+        <div class="flex gap-1.5">
+          <button onclick="toggleEngSuite('dxf')" class="flex-1 py-1.5 rounded bg-amber-500/20 border border-amber-400/60 font-orbitron text-[9px] text-amber-200">DXF / BOM</button>
+          <button onclick="exportDxf()" class="flex-1 py-1.5 rounded bg-cyan-500/20 border border-cyan-400/60 font-orbitron text-[9px] text-cyan-100">EXPORT .DXF</button>
+        </div>
+      </div>
+    </aside>
+
+    <footer class="bottom-chrome flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      <div class="j-panel px-3 py-1.5 flex items-center gap-2 flex-1 min-w-[240px]">
+        <input id="cmdInput" placeholder="Ask Jarvis (e.g. 'Jarvis what is the plan?')..." class="flex-1 bg-transparent text-sm text-white focus:outline-none" />
+        <button onclick="sendCommand($('cmdInput').value)" class="px-3 py-1 rounded bg-cyan-500/25 border border-cyan-400 font-orbitron text-[10px] text-white">ASK</button>
+      </div>
+
+      <div class="hex-dock px-4 py-1 flex items-center gap-2">
+        <button onclick="markWaypoint()" class="hex-btn" title="Waypoint">➤</button>
+        <button onclick="triggerPulseScan()" class="hex-btn" title="Pulse Scan">◎</button>
+        <button onclick="toggleFloat('fscreen-notes')" class="hex-btn" title="Notes">📝</button>
+        <button onclick="toggleFloat('fscreen-calc')" class="hex-btn" title="mm/in Converter">📐</button>
+        <button onclick="toggleEngSuite('chat')" class="hex-btn active" title="Engineering Suite">⚙</button>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button onclick="toggleStrip()" class="px-2.5 py-2 rounded border border-cyan-400/45 bg-black/40 font-orbitron text-[9px] text-cyan-100">STRIP</button>
+        <button id="confirmBtn" onclick="confirmPending()" class="hidden px-3 py-2 rounded bg-rose-500/25 border border-rose-400 font-orbitron text-[10px] text-rose-100">CONFIRM</button>
+        <button onclick="stopReply()" class="px-3 py-2 rounded bg-rose-500/20 border border-rose-400/70 font-orbitron text-[10px] text-rose-200">STOP</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="fscreen-notes" class="float-screen hidden" style="left: 24px; top: 112px; width: 270px;">
+    <div class="float-screen-header" data-drag="fscreen-notes">
+      <span class="font-orbitron text-[10px] text-cyan-200">NOTES & LESSONS</span>
+      <button onclick="toggleFloat('fscreen-notes')" class="text-rose-300 text-xs">✕</button>
+    </div>
+    <div class="p-2.5 space-y-2">
+      <textarea id="notesText" rows="4" placeholder="Teach a rule or save a note..." class="w-full rounded bg-black/50 border border-cyan-400/30 p-2 font-code text-xs text-white"></textarea>
+      <button onclick="saveNote()" class="w-full py-1.5 rounded bg-cyan-500/20 border border-cyan-400/60 font-orbitron text-[9px] text-cyan-100">SAVE MEMORY</button>
+    </div>
+  </div>
+
+  <div id="fscreen-calc" class="float-screen hidden" style="left: 310px; top: 140px; width: 245px;">
+    <div class="float-screen-header" data-drag="fscreen-calc">
+      <span class="font-orbitron text-[10px] text-emerald-300">MM ↔ INCH</span>
+      <button onclick="toggleFloat('fscreen-calc')" class="text-rose-300 text-xs">✕</button>
+    </div>
+    <div class="p-2.5 space-y-2 font-mono-tech text-xs">
+      <div class="flex gap-1.5 items-center">
+        <input id="convMmInput" type="number" value="100" oninput="updateUnitConv()" class="flex-1 rounded px-2 py-1 bg-black/50 border border-cyan-400/35 text-white" />
+        <span id="convInchOut" class="text-amber-300 min-w-[64px] text-right">3.94 in</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1 text-[10px]">
+        <button onclick="setQuickMm(25.4)" class="py-1 rounded border border-cyan-400/30">1"</button>
+        <button onclick="setQuickMm(50.8)" class="py-1 rounded border border-cyan-400/30">2"</button>
+        <button onclick="setQuickMm(101.6)" class="py-1 rounded border border-cyan-400/30">4"</button>
+        <button onclick="setQuickMm(152.4)" class="py-1 rounded border border-cyan-400/30">6"</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="engSuiteModal" class="hidden fixed inset-4 sm:inset-10 z-50 flex flex-col overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-cyan-400/30 shrink-0">
+      <span class="font-orbitron text-xs sm:text-sm font-bold tracking-widest glow-cyan">⚙ ENGINEERING SUITE</span>
+      <div class="flex flex-wrap gap-1.5">
+        <button data-etab="chat" class="etab-btn px-2.5 py-1 rounded text-[11px] font-orbitron border border-cyan-400/70 bg-cyan-400/25 text-white">CHAT</button>
+        <button data-etab="teach" class="etab-btn px-2.5 py-1 rounded text-[11px] font-orbitron border border-cyan-400/35 text-cyan-200">MEMORY</button>
+        <button data-etab="dxf" class="etab-btn px-2.5 py-1 rounded text-[11px] font-orbitron border border-cyan-400/35 text-cyan-200">DXF / BOM</button>
+        <button data-etab="mesh" class="etab-btn px-2.5 py-1 rounded text-[11px] font-orbitron border border-amber-400/45 text-amber-200">MESH SYNC</button>
+        <button onclick="toggleEngSuite()" class="ml-2 px-2.5 py-1 rounded text-xs font-bold border border-rose-400/50 text-rose-300">✕ CLOSE</button>
+      </div>
+    </div>
+
+    <div class="modal-scroll-body p-4">
+      <div id="etab-chat" class="etab-view flex flex-col h-full gap-2">
+        <div id="chatLog" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+        <div class="flex gap-2 pt-2 border-t border-cyan-400/20 shrink-0">
+          <input id="chatInput" type="text" placeholder="Ask J.A.R.V.I.S. (BOM rules, DXF, LISP, status)..." class="flex-1 rounded-lg px-3 py-2 bg-[#020d1c] border border-cyan-400/35 text-sm" />
+          <button onclick="sendChat()" class="px-4 py-2 rounded-lg bg-cyan-500/25 border border-cyan-400 font-orbitron text-xs font-bold">SEND</button>
+        </div>
+      </div>
+
+      <div id="etab-teach" class="etab-view hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-5 space-y-2">
+          <select id="lessonCategory" class="w-full rounded-lg px-2.5 py-2 bg-[#020d1c] border border-cyan-400/40 text-xs">
+            <option>BOM</option><option>GAD</option><option>Materials</option><option>LISP/CAD</option>
+          </select>
+          <textarea id="lessonInput" rows="3" placeholder="Teach a rule or correction..." class="w-full rounded-lg p-2.5 bg-[#020d1c] border border-cyan-400/35 text-xs"></textarea>
+          <button onclick="saveLesson()" class="w-full py-2 rounded-lg border border-amber-400/60 bg-amber-500/20 font-orbitron text-xs text-amber-200">+ SAVE LESSON</button>
+          <div id="lessonsList" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+        </div>
+        <div class="lg:col-span-7 space-y-2">
+          <textarea id="ruleEditor" rows="10" class="w-full rounded-lg p-3 bg-[#020d1c] border border-cyan-400/35 font-code text-xs"></textarea>
+          <button onclick="saveActiveRule()" class="px-4 py-2 rounded-lg border border-cyan-400 bg-cyan-500/25 font-orbitron text-xs">SAVE RULE FILE</button>
+        </div>
+      </div>
+
+      <div id="etab-dxf" class="etab-view hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-7 space-y-2">
+          <div class="grid grid-cols-5 gap-2 text-[10px]">
+            <label>TAG<input id="dxfTag" value="PB-101" class="mt-0.5 w-full rounded px-2 py-1 bg-[#020d1c] border border-cyan-400/40 font-code" /></label>
+            <label>OD<input id="dxfOd" type="number" value="168" class="mt-0.5 w-full rounded px-2 py-1 bg-[#020d1c] border border-cyan-400/40 font-code" /></label>
+            <label>H<input id="dxfHeight" type="number" value="250" class="mt-0.5 w-full rounded px-2 py-1 bg-[#020d1c] border border-cyan-400/40 font-code" /></label>
+            <label>BASE W<input id="dxfBaseW" type="number" value="240" class="mt-0.5 w-full rounded px-2 py-1 bg-[#020d1c] border border-cyan-400/40 font-code" /></label>
+            <label>BASE T<input id="dxfBaseT" type="number" value="12" class="mt-0.5 w-full rounded px-2 py-1 bg-[#020d1c] border border-cyan-400/40 font-code" /></label>
+          </div>
+          <div class="rounded-lg border border-cyan-400/35 bg-[#010a16] p-2">
+            <svg id="dxfPreviewSvg" viewBox="0 0 500 260" class="w-full h-56"></svg>
+          </div>
+          <button onclick="exportDxf()" class="px-4 py-2 rounded-lg border border-amber-400 bg-amber-500/20 font-orbitron text-xs text-amber-200">⬇ DOWNLOAD .DXF</button>
+        </div>
+        <div class="lg:col-span-5 space-y-2">
+          <textarea id="bomTagsInput" rows="4" class="w-full rounded-lg p-2 bg-[#020d1c] border border-cyan-400/35 font-code text-xs">PB-101&#10;PB-102&#10;CS-204</textarea>
+          <textarea id="gadTextInput" rows="4" class="w-full rounded-lg p-2 bg-[#020d1c] border border-cyan-400/35 font-code text-xs">GAD includes PB-101 and CS-204</textarea>
+          <button onclick="runBomCheck()" class="w-full py-2 rounded-lg border border-cyan-400 bg-cyan-500/20 font-orbitron text-xs">RUN MATCH CHECK</button>
+          <div id="bomCheckResults" class="space-y-1 max-h-36 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div id="etab-mesh" class="etab-view hidden space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <input id="meshRoom" value="STARK-LAN-01" class="rounded-lg px-3 py-1.5 bg-[#020d1c] border border-cyan-400/40 font-mono-tech text-xs" />
+          <button onclick="connectBroadcastMesh()" class="px-3 py-1.5 rounded-lg border border-cyan-400 bg-cyan-500/20 font-orbitron text-xs">JOIN LAN CHANNEL</button>
+          <button onclick="sendVisualSnapshot()" class="px-3 py-1.5 rounded-lg border border-amber-400 bg-amber-500/20 font-orbitron text-xs text-amber-200">📷 SEND FRAME</button>
+        </div>
+        <div class="rounded-lg border border-cyan-400/35 bg-[#010a16] p-3 flex items-center justify-center min-h-[150px]">
+          <img id="meshReceivedImg" alt="Remote frame" class="max-h-44 rounded-lg hidden" />
+          <span id="meshImgPlaceholder" class="font-mono-tech text-xs text-cyan-300/60">Awaiting visual frame...</span>
+        </div>
+        <div id="meshFeedLog" class="font-mono-tech text-xs space-y-1 max-h-32 overflow-y-auto bg-black/35 p-2.5 rounded-lg border border-cyan-400/20"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastMsg" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-lg j-panel font-orbitron text-xs font-bold glow-cyan">READY</div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const STORE_KEY = 'jarvis_unified_hud_v1';
+    const WORK_RE = /\b(bom|gad|dxf|dwg|lisp|bricscad|autocad|astm|clamp|plate|pipe|material|engineering|cad)\b/i;
+
+    const state = {
+      mode: 'personal',
+      wakeArmed: false,
+      speaking: false,
+      xrActive: false,
+      pendingAction: null,
+      headingDeg: 0,
+      targetHeadingDeg: 0,
+      pointerNorm: { x: .5, y: .5 },
+      waypoints: JSON.parse(localStorage.getItem('mark85_waypoints') || '[]'),
+      lessons: [],
+      rules: { 'bom_rules.md': '# BOM Rules\n- Omit Pipe Load column in final BOM summaries.' },
+      tasks: [
+        { name: 'Verify PB-101..104 tags', pct: 75 },
+        { name: 'Export BricsCAD 1:1 DXF', pct: 40 },
+        { name: 'Check PC Bridge link', pct: 100 }
+      ],
+      mesh: { bc: null },
+      lastFrameTs: performance.now(),
+      lastUiTs: 0,
+      fps: 60,
+      simTime: 0
+    };
+    let wakeRec = null;
+
+    const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+    function showToast(msg) {
+      const el = $('toastMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+        if (Array.isArray(raw.lessons)) state.lessons = raw.lessons;
+        if (raw.rules) state.rules = raw.rules;
+        if (typeof raw.notes === 'string') $('notesText').value = raw.notes;
+      } catch {}
+      $('ruleEditor').value = state.rules['bom_rules.md'] || '';
+      $('waypointCountText').textContent = `${state.waypoints.length} WP`;
+      renderTasks();
+      renderLessons();
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          lessons: state.lessons,
+          rules: state.rules,
+          notes: $('notesText')?.value || ''
+        }));
+      } catch {}
+    }
+
+    function renderTasks() {
+      $('taskList').innerHTML = state.tasks.map(t => `
+        <div>
+          <div class="flex justify-between text-[10px] mb-0.5"><span>${esc(t.name)}</span><span>${t.pct}%</span></div>
+          <div class="j-bar-track"><div class="j-bar-fill" style="width:${t.pct}%"></div></div>
+        </div>
+      `).join('');
+    }
+
+    function setAssistantMode(mode, announce = false) {
+      state.mode = mode === 'work' ? 'work' : 'personal';
+      $('modeBadge').textContent = state.mode === 'work' ? 'WORK / ENG' : 'PERSONAL';
+      $('modeBtnPersonal').className = state.mode === 'personal'
+        ? 'px-2.5 py-0.5 rounded-full font-orbitron text-[9px] bg-cyan-400/25 text-white border border-cyan-400/70'
+        : 'px-2.5 py-0.5 rounded-full font-orbitron text-[9px] text-cyan-200/75';
+      $('modeBtnWork').className = state.mode === 'work'
+        ? 'px-2.5 py-0.5 rounded-full font-orbitron text-[9px] bg-amber-400/25 text-amber-200 border border-amber-400/70'
+        : 'px-2.5 py-0.5 rounded-full font-orbitron text-[9px] text-cyan-200/75';
+      if (announce) showToast(`MODE: ${$('modeBadge').textContent}`);
+    }
+
+    function speakReply(text) {
+      $('centerStatus').textContent = text;
+      if (!window.speechSynthesis) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.03;
+        u.pitch = 0.94;
+        u.onstart = () => {
+          state.speaking = true;
+          $('faceSpeechState').textContent = 'SPEAKING';
+          $('aiFaceSvg')?.classList.replace('face-idle', 'face-speaking');
+          $('aiFaceMouth')?.classList.add('mouth-talking');
+        };
+        u.onend = u.onerror = () => {
+          state.speaking = false;
+          $('faceSpeechState').textContent = state.wakeArmed ? 'ARMED' : 'STANDBY';
+          $('aiFaceSvg')?.classList.remove('face-speaking');
+          $('aiFaceSvg')?.classList.add(state.wakeArmed ? 'face-listening' : 'face-idle');
+          $('aiFaceMouth')?.classList.remove('mouth-talking');
+        };
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function stopReply() {
+      state.pendingAction = null;
+      $('confirmBtn').classList.add('hidden');
+      try { window.speechSynthesis?.cancel(); } catch {}
+      state.speaking = false;
+      $('aiFaceMouth')?.classList.remove('mouth-talking');
+      $('faceSpeechState').textContent = state.wakeArmed ? 'ARMED' : 'STANDBY';
+      $('centerStatus').textContent = 'Stopped.';
+    }
+
+    function confirmPending() {
+      if (!state.pendingAction) return;
+      const fn = state.pendingAction;
+      state.pendingAction = null;
+      $('confirmBtn').classList.add('hidden');
+      fn();
+    }
+
+    async function sendCommand(raw) {
+      const prompt = (raw || '').trim();
+      if (!prompt) return;
+      $('cmdInput').value = '';
+      if (WORK_RE.test(prompt) && state.mode !== 'work') setAssistantMode('work', true);
+
+      if (/\b(delete|move|overwrite|send)\b/i.test(prompt)) {
+        state.pendingAction = () => speakReply(`Confirmed: ${prompt}`);
+        $('confirmBtn').classList.remove('hidden');
+        speakReply('Confirmation required before delete, move, overwrite, or send.');
+        return;
+      }
+
+      const bridgeUrl = ($('bridgeUrl').value || '').trim().replace(/\/+$/, '');
+      if (bridgeUrl) {
+        try {
+          const r = await fetch(`${bridgeUrl}/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: prompt, mode: state.mode, persona: 'assistant' })
+          });
+          if (r.ok) {
+            const j = await r.json();
+            $('pcStatus').textContent = 'PC: ONLINE';
+            appendChat('user', prompt);
+            appendChat('assistant', j.reply || 'Done.');
+            speakReply(j.reply || 'Done.');
+            return;
+          }
+        } catch {}
+      }
+
+      const reply = /plan/i.test(prompt)
+        ? `Plan (${state.mode.toUpperCase()}): verify BOM tags, export DXF, check PC bridge.`
+        : `[${state.mode.toUpperCase()}] "${prompt}" (${state.lessons.length} saved notes).`;
+      appendChat('user', prompt);
+      appendChat('assistant', reply);
+      speakReply(reply);
+    }
+
+    function toggleWakeWord() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return speakReply('SpeechRecognition not supported in this browser.');
+      if (state.wakeArmed) {
+        state.wakeArmed = false;
+        try { wakeRec?.stop(); } catch {}
+        $('wakeStatusText').textContent = 'STANDBY ("JARVIS")';
+        $('faceSpeechState').textContent = 'STANDBY';
+        $('aiFaceSvg')?.classList.remove('face-listening');
+        return;
+      }
+      state.wakeArmed = true;
+      $('wakeStatusText').textContent = 'ALWAYS-ON ("JARVIS")';
+      $('faceSpeechState').textContent = 'ARMED';
+      $('aiFaceSvg')?.classList.add('face-listening');
+      wakeRec = new SR();
+      wakeRec.continuous = true;
+      wakeRec.interimResults = false;
+      wakeRec.lang = 'en-US';
+      wakeRec.onresult = e => {
+        const heard = e.results[e.results.length - 1][0].transcript.trim();
+        if (/\bjarvis\b/i.test(heard)) {
+          const cmd = heard.replace(/.*?\bjarvis\b[:,]?\s*/i, '').trim() || 'status';
+          sendCommand(cmd);
+        }
+      };
+      wakeRec.onend = () => { if (state.wakeArmed) try { wakeRec.start(); } catch {} };
+      try { wakeRec.start(); } catch {}
+    }
+
+    async function checkBridge() {
+      const base = ($('bridgeUrl').value || '').trim().replace(/\/+$/, '');
+      try {
+        const r = await fetch(`${base}/health`);
+        const j = await r.json();
+        $('pcStatus').textContent = j.ollama_reachable ? 'PC: OLLAMA OK' : 'PC: BRIDGE OK';
+        $('bridgeMsg').textContent = `Model: ${j.model || 'ready'}`;
+      } catch {
+        $('pcStatus').textContent = 'PC: OFFLINE';
+        $('bridgeMsg').textContent = 'Start jarvis_pc_bridge.py on PC.';
+      }
+    }
+
+    async function ensureSeeThroughFeed() {
+      if (navigator.xr?.isSessionSupported) {
+        try {
+          if (await navigator.xr.isSessionSupported('immersive-ar')) {
+            const session = await navigator.xr.requestSession('immersive-ar', {
+              optionalFeatures: ['dom-overlay'],
+              domOverlay: { root: document.body }
+            });
+            state.xrActive = true;
+            document.documentElement.classList.add('xr-active');
+            document.body.classList.add('xr-active');
+            $('mediaLayer').classList.remove('bg-[#020c18]');
+            $('cameraVideo').classList.add('hidden');
+            $('passthroughStatus').textContent = 'XR AR';
+            session.addEventListener('end', () => {
+              state.xrActive = false;
+              document.documentElement.classList.remove('xr-active');
+              document.body.classList.remove('xr-active');
+              $('mediaLayer').classList.add('bg-[#020c18]');
+              startCamera();
+            });
+            return;
+          }
+        } catch {}
+      }
+      await startCamera();
+    }
+
+    async function startCamera() {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        $('cameraVideo').srcObject = s;
+        $('cameraVideo').classList.remove('hidden');
+        await $('cameraVideo').play().catch(() => {});
+        $('passthroughStatus').textContent = 'LIVE CAM';
+      } catch {
+        $('passthroughStatus').textContent = 'STANDBY';
+      }
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch { showToast('FULLSCREEN BLOCKED IN FRAME'); }
+    }
+
+    function triggerPulseScan() {
+      const r = document.createElement('div');
+      r.className = 'pulse-ring';
+      $('pulseWaveLayer').appendChild(r);
+      setTimeout(() => r.remove(), 1350);
+      speakReply('Perimeter scan complete.');
+    }
+
+    function markWaypoint() {
+      state.waypoints.push({ x: state.pointerNorm.x, y: state.pointerNorm.y });
+      localStorage.setItem('mark85_waypoints', JSON.stringify(state.waypoints));
+      $('waypointCountText').textContent = `${state.waypoints.length} WP`;
+      showToast('WAYPOINT ANCHORED');
+    }
+
+    function toggleStrip() { document.body.classList.toggle('strip-mode'); }
+    function toggleFloat(id) { $(id)?.classList.toggle('hidden'); }
+    function updateUnitConv() { $('convInchOut').textContent = `${((Number($('convMmInput').value) || 0) / 25.4).toFixed(2)} in`; }
+    function setQuickMm(v) { $('convMmInput').value = v; updateUnitConv(); }
+
+    function saveNote() {
+      const txt = $('notesText').value.trim();
+      if (txt) state.lessons.unshift({ cat: 'Note', txt });
+      persistState();
+      renderLessons();
+      showToast('SAVED TO MEMORY');
+    }
+
+    function saveLesson() {
+      const cat = $('lessonCategory').value;
+      const txt = $('lessonInput').value.trim();
+      if (!txt) return;
+      state.lessons.unshift({ cat, txt });
+      $('lessonInput').value = '';
+      persistState();
+      renderLessons();
+    }
+
+    function renderLessons() {
+      $('lessonsList').innerHTML = state.lessons.map(l =>
+        `<div class="p-2 rounded bg-black/35 border border-amber-400/25 text-xs"><strong class="text-amber-300">[${esc(l.cat)}]</strong> ${esc(l.txt)}</div>`
+      ).join('');
+    }
+
+    function saveActiveRule() {
+      state.rules['bom_rules.md'] = $('ruleEditor').value;
+      persistState();
+      showToast('RULE SAVED');
+    }
+
+    function toggleEngSuite(tab) {
+      const m = $('engSuiteModal');
+      if (tab) {
+        m.classList.remove('hidden');
+        document.querySelectorAll('.etab-view').forEach(v => v.classList.add('hidden'));
+        $(`etab-${tab}`)?.classList.remove('hidden');
+      } else {
+        m.classList.toggle('hidden');
+      }
+    }
+    document.querySelectorAll('.etab-btn').forEach(btn =>
+      btn.addEventListener('click', () => toggleEngSuite(btn.dataset.etab))
+    );
+
+    function appendChat(role, text) {
+      const d = document.createElement('div');
+      d.className = `rounded-lg px-3 py-2 text-xs border ${role === 'user' ? 'bg-cyan-500/20 border-cyan-400/40 ml-8' : 'bg-black/40 border-cyan-400/25 mr-8'}`;
+      d.innerHTML = `<div class="font-orbitron text-[9px] mb-0.5 text-cyan-300">${role.toUpperCase()}</div><div>${esc(text)}</div>`;
+      $('chatLog').appendChild(d);
+      $('chatLog').scrollTop = $('chatLog').scrollHeight;
+    }
+
+    function sendChat() {
+      const q = $('chatInput').value.trim();
+      if (!q) return;
+      $('chatInput').value = '';
+      sendCommand(q);
+    }
+
+    function renderDxfPreview() {
+      const tag = $('dxfTag').value || 'PB-101';
+      const od = Number($('dxfOd').value) || 168;
+      const h = Number($('dxfHeight').value) || 250;
+      const bw = Number($('dxfBaseW').value) || 240;
+      const bt = Number($('dxfBaseT').value) || 12;
+      const s = Math.min(280 / Math.max(bw, od), 160 / Math.max(h, 100));
+      const cx = 250, baseY = 225;
+      $('dxfPreviewSvg').innerHTML = `
+        <rect x="${cx - bw*s/2}" y="${baseY - bt*s}" width="${bw*s}" height="${Math.max(4, bt*s)}" fill="rgba(0,229,255,.2)" stroke="#00e5ff" stroke-width="2"/>
+        <rect x="${cx - od*s*.18}" y="${baseY - h*s*.7}" width="${od*s*.36}" height="${h*s*.7}" fill="rgba(0,229,255,.1)" stroke="#00e5ff" stroke-width="1.6"/>
+        <circle cx="${cx}" cy="${baseY - h*s*.7}" r="${od*s*.45}" fill="rgba(255,179,0,.12)" stroke="#ffb300" stroke-width="2"/>
+        <text x="16" y="24" fill="#00e5ff" font-family="Orbitron" font-size="12">TAG: ${esc(tag)}</text>`;
+    }
+    ['dxfTag','dxfOd','dxfHeight','dxfBaseW','dxfBaseT'].forEach(id => $(id)?.addEventListener('input', renderDxfPreview));
+
+    function exportDxf() {
+      const tag = $('dxfTag')?.value || 'PB-101';
+      const dxf = `0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n8\nPIPE\n10\n0\n20\n250\n30\n0\n40\n84\n0\nTEXT\n10\n0\n20\n0\n40\n12\n1\n${tag}\n0\nENDSEC\n0\nEOF\n`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
+      a.download = `${tag}_1to1.dxf`;
+      a.click();
+    }
+
+    function runBomCheck() {
+      const tags = $('bomTagsInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const gad = $('gadTextInput').value.toLowerCase();
+      $('bomCheckResults').innerHTML = tags.map(t => {
+        const ok = gad.includes(t.toLowerCase());
+        return `<div class="flex justify-between px-2.5 py-1 rounded border text-xs font-mono-tech ${ok ? 'border-emerald-400/50 text-emerald-200' : 'border-rose-400/50 text-rose-200'}"><span>${esc(t)}</span><strong>${ok ? 'YES' : 'NO'}</strong></div>`;
+      }).join('');
+    }
+
+    function connectBroadcastMesh() {
+      const room = $('meshRoom').value || 'STARK-LAN-01';
+      state.mesh.bc?.close?.();
+      state.mesh.bc = new BroadcastChannel(room);
+      state.mesh.bc.onmessage = ev => {
+        const m = ev.data || {};
+        if (m.type === 'frame' && m.dataUrl) {
+          $('meshReceivedImg').src = m.dataUrl;
+          $('meshReceivedImg').classList.remove('hidden');
+          $('meshImgPlaceholder').classList.add('hidden');
+        }
+        $('meshFeedLog').innerHTML = `<div>[${new Date().toTimeString().slice(0,8)}] ${esc(m.note || m.type)}</div>` + $('meshFeedLog').innerHTML;
+      };
+      showToast(`JOINED ${room}`);
+    }
+
+    function sendVisualSnapshot() {
+      if (!state.mesh.bc) connectBroadcastMesh();
+      const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+      const v = $('cameraVideo');
+      if (v?.videoWidth) c.getContext('2d').drawImage(v, 0, 0, 320, 180);
+      state.mesh.bc.postMessage({ type: 'frame', dataUrl: c.toDataURL('image/jpeg', .65), note: 'Visual frame transferred' });
+      showToast('FRAME SENT');
+    }
+
+    let dragState = null;
+    document.addEventListener('pointerdown', e => {
+      const h = e.target.closest('[data-drag]');
+      if (!h || e.target.tagName === 'BUTTON') return;
+      const win = $(h.dataset.drag);
+      const r = win.getBoundingClientRect();
+      dragState = { win, dx: e.clientX - r.left, dy: e.clientY - r.top };
+      h.setPointerCapture?.(e.pointerId);
+    });
+    document.addEventListener('pointermove', e => {
+      if (!dragState) return;
+      dragState.win.style.left = `${Math.max(8, Math.min(window.innerWidth - 120, e.clientX - dragState.dx))}px`;
+      dragState.win.style.top = `${Math.max(56, Math.min(window.innerHeight - 60, e.clientY - dragState.dy))}px`;
+    });
+    document.addEventListener('pointerup', () => { dragState = null; });
+
+    function updateClock() {
+      const now = new Date();
+      $('hudClock').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      $('hudDate').textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+    }
+
+    function drawWave() {
+      const wc = $('waveformCanvas'), ctx = wc?.getContext('2d');
+      if (!wc || !ctx) return;
+      wc.width = wc.clientWidth || 200; wc.height = wc.clientHeight || 32;
+      ctx.clearRect(0, 0, wc.width, wc.height);
+      const bars = 24, bw = wc.width / bars, amp = state.speaking ? 1 : (state.wakeArmed ? .55 : .25);
+      for (let i = 0; i < bars; i++) {
+        const h = Math.max(3, (wc.height * .45) * Math.abs(Math.sin(state.simTime * 5 + i * .5)) * amp);
+        ctx.fillStyle = state.speaking ? '#00ffaa' : '#00e5ff';
+        ctx.fillRect(i * bw + 1, wc.height / 2 - h, Math.max(2, bw - 2), h * 2);
+      }
+    }
+
+    function loop(now) {
+      const dt = Math.min(.05, (now - state.lastFrameTs) / 1000);
+      state.lastFrameTs = now;
+      state.simTime += dt;
+      state.fps = Math.round(state.fps * .9 + (1 / Math.max(.001, dt)) * .1);
+      state.headingDeg += (state.targetHeadingDeg - state.headingDeg) * .12;
+
+      const modalOpen = !$('engSuiteModal')?.classList.contains('hidden');
+      const throttleMs = (state.xrActive || modalOpen) ? 250 : 66;
+      if (now - state.lastUiTs >= throttleMs) {
+        state.lastUiTs = now;
+        $('reticleAzm').textContent = `${Math.round(((state.headingDeg % 360) + 360) % 360)}°`;
+        $('telemetryFps').textContent = state.fps;
+        if (!state.xrActive || state.speaking || state.wakeArmed) drawWave();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('mousemove', e => {
+      state.pointerNorm = { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight };
+      state.targetHeadingDeg = (state.pointerNorm.x - .5) * 180;
+    });
+    $('cmdInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendCommand(e.target.value); });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderDxfPreview();
+      runBomCheck();
+      updateClock();
+      setInterval(updateClock, 10000);
+      appendChat('assistant', 'J.A.R.V.I.S. Unified Spatial HUD online.');
+      startCamera();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
